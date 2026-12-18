@@ -11,7 +11,7 @@ Librería + CLI en Python 3.12, solo biblioteca estándar. Datos 100 % ficticios
 | `conector.py` | Cliente HTTP: timeout ≤ 3 s, 1 intento + 2 reintentos, clave de idempotencia (R5) y circuit breaker |
 | `urgencia.py` | Integración `Turno` (cola → conector → motor), CLI y API HTTP local |
 | `panel.html` | Panel web del turno, servido por la API en `/`: cola, alertas, llamar al siguiente, registrar eventos y viajar en el tiempo |
-| `test_*.py` | 101 pruebas `unittest` (CA1–CA6, desorden, concurrencia, ejemplos del día completo, robustez y el escenario de la pregunta de defensa en `test_defensa.py`) |
+| `test_*.py` | 102 pruebas `unittest` (CA1–CA6, desorden, concurrencia, ejemplos del día completo, robustez y el escenario de la pregunta de defensa en `test_defensa.py`) |
 
 ## Uso
 
@@ -89,7 +89,7 @@ Cualquier otra transición se rechaza y queda en `rechazos` con su motivo (CA4).
 - **Box no usado (respaldo para uso como librería):** si aun así el paciente cambia de estado mientras se le pide box, el box se devuelve con `POST /liberar`, con la misma clave (el simulador exige esa clave). Si lo registraron a mano justo en ese box, se conserva. El contrato de camas no trae esa operación, así que la agregamos a nuestro simulador. Si el sistema de camas no la ofrece, no responde o el circuito está abierto, el box queda en `camas.boxes_por_liberar` del informe para que el jefe de turno lo libere.
 - **Alertas emitidas:** una alerta de saturación ya emitida no se borra aunque un evento atrasado deje de justificarla. Queda marcada con una `nota` y sigue contando para la regla de «máximo una por hora».
 - **Persistencia (`--diario`):** antes de cambiar el estado se anota cada entrada en un archivo JSONL con `fsync`: eventos recibidos, eventos locales (box entregado por camas, pendiente de box), alertas de saturación emitidas y boxes por liberar. Cada entrada va envuelta (`{"evento": …}`, `{"local": …}`…), así que un evento enviado por la API nunca se confunde con un registro interno. Al reiniciar se repite en el mismo orden y, como el motor es determinista, el estado queda idéntico. Cada entrada empieza con salto de línea: una escritura a medias (caída o disco lleno) queda en su propia línea, se ignora y se avisa al arrancar. La primera línea guarda el `--corte`: un diario de otro arranque se rechaza. Solo un proceso puede usarlo a la vez (bloqueo del sistema operativo, que se suelta si el proceso muere).
-- **Métricas:** `eventos_procesados`, `duplicados_ignorados`, `rechazados`, `tiempos_excedidos`, y en `camas` los `intentos` y `reintentos`.
+- **Métricas:** `eventos_procesados`, `duplicados_ignorados`, `rechazados`, `tiempos_excedidos` (quienes están excedidos *ahora* en la cola), `tiempos_excedidos_acumulados` (todos los que excedieron en el turno, ya atendidos incluidos: uno por paciente), y en `camas` los `intentos`, `reintentos` y `llamadas_evitadas`.
 
 ## Robustez: casos que rompían el backend (`test_robustez.py`)
 
@@ -178,6 +178,16 @@ No quedan pendientes abiertos conocidos dentro del alcance. Lo que está fuera d
 - **Box manual:** el jefe de turno puede asignar box a mano registrando `inicio_atencion` con el box. Ese box no queda registrado en camas: si camas lo entrega después a otro paciente, el motor lo detecta como conflicto y no lo asigna dos veces.
 - **Cuando camas vuelve:** no hay reintento automático en segundo plano. El primer `POST /siguiente` después del enfriamiento (hasta 60 s después de la vuelta) pide box para el primero de la cola, que no perdió su lugar, con la misma clave de siempre, así que un pedido que alcanzó a llegar a camas devuelve el mismo box y nadie recibe dos.
 - **Si además se cae la API:** con `--diario` se recuperan los eventos, los rechazos, las alertas y los boxes por liberar. Los contadores de camas, el estado del circuito y la lista de conflictos de box parten de cero.
+
+## Fuera de alcance (según el enunciado del desafío)
+
+No eran obligatorios; esto es lo que hicimos con cada uno:
+
+| Punto | Qué hay |
+|---|---|
+| Interfaz gráfica | Lo pedido es la API, la CLI y las pruebas. El panel (`panel.html`) es un extra para la demo: solo muestra la API y no tiene lógica propia. |
+| Sistema de camas real | No se integra. El conector habla con cualquier servicio que cumpla el contrato de `sistema_camas_simulado.md` (`--asignar URL`): conectar uno real sería cambiar la URL, con los mismos reintentos, idempotencia y circuit breaker. |
+| Autenticación | No hay usuarios ni roles. Existe un token opcional (`URGENCIA_TOKEN`, apagado por defecto) para que el servicio no quede abierto si se expone; la demo pública no lo usa, a propósito. |
 
 ## Uso de IA
 

@@ -758,6 +758,19 @@ class Slowloris(unittest.TestCase):
         self.comprobar(simulador.crear_servidor(puerto=0))
 
 
+class Metricas(unittest.TestCase):
+    def test_tiempos_excedidos_acumulados_incluye_a_los_ya_atendidos(self):
+        m = Motor()
+        for e in (ev("A1", "PAC-A", "llegada", "08:00"), ev("A2", "PAC-A", "triage", "08:00", categoria=2),
+                  ev("B1", "PAC-B", "llegada", "08:00"), ev("B2", "PAC-B", "triage", "08:00", categoria=4),
+                  ev("A3", "PAC-A", "inicio_atencion", "08:30", box="BOX-1")):  # PAC-A excedió (C2: 10 min) y ya entró
+            self.assertTrue(m.procesar(e))
+        metricas = m.informe("2026-12-16T08:31")["metricas"]
+        self.assertEqual((metricas["tiempos_excedidos"], metricas["tiempos_excedidos_acumulados"]), (0, 1))
+        metricas = m.informe("2026-12-16T10:01")["metricas"]  # PAC-B (C4: 120 min) excede ahora
+        self.assertEqual((metricas["tiempos_excedidos"], metricas["tiempos_excedidos_acumulados"]), (1, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -924,5 +937,5 @@ class Panel(unittest.TestCase):
     def test_valores_largos_no_rompen_la_grilla(self):
         """paciente_id/event_id/box los escribe cualquiera: un id de 200 caracteres sin espacios debe
         poder cortarse. Sin overflow-wrap, un solo evento desbordaba la grilla y rompía el panel."""
-        panel = Path("panel.html").read_text(encoding="utf-8")
+        panel = Path(__file__).with_name("panel.html").read_text(encoding="utf-8")
         self.assertIn("overflow-wrap:anywhere", panel)

@@ -337,7 +337,11 @@ class Motor:
         cola = self.cola(ahora)
         if self._saturada(ahora, cola):  # por reloj: aunque no lleguen eventos, la consulta la muestra
             alertas.append({'tipo': 'saturacion', 'fecha_hora': ahora})
-        return deepcopy(dict(cola=cola, alertas=self.alertas + alertas, metricas=dict(self.metricas, tiempos_excedidos=sum(p['excedido'] for p in cola), rechazados=len(self.rechazos)), rechazos=self.rechazos, historial=self.historial + historial))
+        alertas = self.alertas + alertas
+        metricas = dict(self.metricas, rechazados=len(self.rechazos),
+                        tiempos_excedidos=sum(p['excedido'] for p in cola),  # ahora, en la cola
+                        tiempos_excedidos_acumulados=sum(a['tipo'] == 'tiempo_excedido' for a in alertas))  # en el turno, ya atendidos incluidos
+        return deepcopy(dict(cola=cola, alertas=alertas, metricas=metricas, rechazos=self.rechazos, historial=self.historial + historial))
 
 def _bloquear(archivo):
     """Un solo proceso por diario: dos escribiendo a la vez mezclarían estados distintos.

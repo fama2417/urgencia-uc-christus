@@ -7,7 +7,7 @@ Servicio en Python 3.12, solo biblioteca estándar, sin dependencias. Recibe los
 ## Cómo se corre
 
 ```sh
-python -m unittest -v                          # 101 pruebas (~80 s)
+python -m unittest -v                          # 102 pruebas (~80 s)
 python urgencia.py --corte 2026-12-16T12:00    # cola, alertas, métricas y rechazos al corte
 python simulador.py --rapido --semilla 42 --puerto 8080            # sistema de camas simulado
 python urgencia.py --servir 8000 --diario turno.jsonl               # API + panel en http://127.0.0.1:8000/
@@ -43,7 +43,7 @@ Con `eventos.jsonl` el resultado coincide exacto con `ejemplos_aceptacion.json`:
 
 - **Registro de cada cambio de estado:** `historial` en el informe y diario JSONL con `fsync` que recupera el estado idéntico tras reiniciar.
 - **Eventos desordenados:** el estado se reconstruye ordenando por hora; una prueba ingiere en cualquier orden y compara.
-- **Métricas:** eventos procesados, duplicados, rechazados, tiempos excedidos, intentos y reintentos a camas, llamadas evitadas por el circuito.
+- **Métricas:** eventos procesados, duplicados, rechazados, tiempos excedidos (ahora en la cola y acumulados en el turno), intentos y reintentos a camas, llamadas evitadas por el circuito.
 
 ## Decisiones clave
 
@@ -55,5 +55,7 @@ Con `eventos.jsonl` el resultado coincide exacto con `ejemplos_aceptacion.json`:
 ## Uso de IA
 
 Orquestado con Orca: GPT-6 (Astra) investigó, planificó e hizo el motor; Claude y Codex hicieron el simulador, el conector, la integración, la API y la revisión de robustez. Todo se validó con pruebas.
+
+Fuera de alcance: el panel es un extra sobre la API; el conector sirve para un sistema de camas real con solo cambiar la URL; hay token opcional (`URGENCIA_TOKEN`) aunque la autenticación no se pedía.
 
 Detalle completo (decisiones, tablas de robustez, pregunta de defensa): `README.md`.

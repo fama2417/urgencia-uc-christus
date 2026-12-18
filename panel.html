@@ -194,7 +194,7 @@ function pintar(d) {
   const sat = cola.filter(p => p.categoria_efectiva === 3).length;
   $('#tiles').replaceChildren(
     tile('En espera', cola.length),
-    tile('Tiempo excedido', m.tiempos_excedidos, m.tiempos_excedidos ? 'hot' : ''),
+    tile('Tiempo excedido', m.tiempos_excedidos, m.tiempos_excedidos ? 'hot' : '', `ahora en la cola · ${m.tiempos_excedidos_acumulados} en el turno`),
     tile('C3 en espera', sat, sat >= 5 ? 'bad' : ''),
     tile('Eventos', m.eventos_procesados),
     tile('Duplicados', m.duplicados_ignorados),
