@@ -164,7 +164,7 @@ Peor caso medido con el tope completo (20 000 entradas, `fsync` en cada una): to
 
 Comprobado sin cambios: la reserva de paciente se libera aunque el sistema de camas lance una excepción; `/informe` y `/reloj` no esperan durante un pedido de box; no hay deadlock entre `/siguiente` concurrentes (siempre se toma primero el lock de despacho y después el del motor); un evento del paciente reservado espera como máximo 15 s aunque haya despachos seguidos.
 
-No quedan pendientes abiertos conocidos dentro del alcance. Lo que está fuera de alcance según el enunciado del desafío (interfaz gráfica, sistema de camas real) no se aborda.
+No quedan pendientes abiertos conocidos dentro del alcance. Lo que está fuera de alcance se explica en «Fuera de alcance», más abajo.
 
 ## Pregunta de defensa: camas caídas dos horas de noche
 
