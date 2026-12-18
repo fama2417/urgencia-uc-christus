@@ -2,14 +2,18 @@
 
 Servicio en Python 3.12, solo biblioteca estándar, sin dependencias. Recibe los eventos de la urgencia (llegada, triage, inicio de atención, alta…), calcula en todo momento quién sigue en la cola, escala a quien esperó demasiado, emite alertas y pide box a un sistema de camas que falla. Incluye nuestro propio sistema de camas simulado.
 
+**Demo:** https://urgencia.olfi.cl (se reinicia cada hora con el turno de ejemplo).
+
 ## Cómo se corre
 
 ```sh
-python -m unittest -v                          # 97 pruebas (~80 s)
+python -m unittest -v                          # 101 pruebas (~80 s)
 python urgencia.py --corte 2026-12-16T12:00    # cola, alertas, métricas y rechazos al corte
 python simulador.py --rapido --semilla 42 --puerto 8080            # sistema de camas simulado
-python urgencia.py --servir 8000 --diario turno.jsonl               # API local con persistencia
+python urgencia.py --servir 8000 --diario turno.jsonl               # API + panel en http://127.0.0.1:8000/
 ```
+
+Panel web en `/`: cola en vivo con escalamientos y tiempos excedidos, alertas, «Llamar al siguiente» (pide box a camas), «Avanzar 15 min», registrar eventos (con «Reenviar último» para ver un duplicado ignorado) y ver el turno a cualquier hora. El README trae el recorrido que muestra cada criterio.
 
 API: `GET /informe`, `POST /eventos`, `POST /siguiente` (pide box para el primero de la cola) y `POST /reloj` (tic para alertas sin eventos nuevos).
 

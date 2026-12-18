@@ -1,0 +1,23 @@
+# API y panel de la demo pública (https://urgencia.olfi.cl vía Cloudflare Tunnel). Solo escucha en 127.0.0.1.
+# ponytail: la demo es abierta y se reinicia sola cada hora (RuntimeMaxSec) con el turno de ejemplo hasta las 12:00;
+# así lo que escriba el jurado o un abuso dura como máximo una hora. Sin --diario: no persiste nada a disco.
+[Unit]
+Description=Urgencia UC: API y panel (demo)
+Wants=urgencia-camas.service
+After=urgencia-camas.service
+
+[Service]
+ExecStart=/usr/bin/python3 -B -E -s /opt/urgencia/urgencia.py --servir 8090 --asignar http://127.0.0.1:8091
+WorkingDirectory=/opt/urgencia
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=256M
+CPUQuota=50%
+Restart=always
+RuntimeMaxSec=1h
+
+[Install]
+WantedBy=multi-user.target

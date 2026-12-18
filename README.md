@@ -2,13 +2,16 @@
 
 Librería + CLI en Python 3.12, solo biblioteca estándar. Datos 100 % ficticios.
 
+**Demo pública:** https://urgencia.olfi.cl (panel del turno sobre la API y el simulador de camas; se reinicia sola cada hora con el turno de ejemplo hasta las 12:00). Despliegue: `deploy/` (dos unidades systemd endurecidas, solo escuchan en 127.0.0.1, expuestas por Cloudflare Tunnel).
+
 | Archivo | Rol |
 |---|---|
 | `motor.py` | Eventos, estados, cola, escalamiento, alertas, auditoría, métricas (R1–R4, R6, R7) |
 | `simulador.py` | Sistema de camas simulado según `sistema_camas_simulado.md`, más `POST /liberar` (extensión) |
 | `conector.py` | Cliente HTTP: timeout ≤ 3 s, 1 intento + 2 reintentos, clave de idempotencia (R5) y circuit breaker |
 | `urgencia.py` | Integración `Turno` (cola → conector → motor), CLI y API HTTP local |
-| `test_*.py` | 97 pruebas `unittest` (CA1–CA6, desorden, concurrencia, ejemplos del día completo, robustez y el escenario de la pregunta de defensa en `test_defensa.py`) |
+| `panel.html` | Panel web del turno, servido por la API en `/`: cola, alertas, llamar al siguiente, registrar eventos y viajar en el tiempo |
+| `test_*.py` | 101 pruebas `unittest` (CA1–CA6, desorden, concurrencia, ejemplos del día completo, robustez y el escenario de la pregunta de defensa en `test_defensa.py`) |
 
 ## Uso
 
@@ -17,7 +20,7 @@ python -m unittest -v                          # todas las pruebas (~80 s, el si
 python urgencia.py --corte 2026-12-16T12:00    # cola, alertas, métricas y rechazos al corte
 python simulador.py --rapido --semilla 42 --puerto 8080   # en otra terminal
 python urgencia.py --corte 2026-12-16T12:00 --asignar http://127.0.0.1:8080 --detalle
-python urgencia.py --servir 8000               # API local; usa el simulador en :8080
+python urgencia.py --servir 8000               # API local y panel en http://127.0.0.1:8000/ ; usa el simulador en :8080
 URGENCIA_TOKEN=secreto python urgencia.py --servir 8000   # exige Authorization: Bearer secreto
 python urgencia.py --servir 8000 --diario turno.jsonl      # persiste y recupera tras reiniciar (mismo --corte)
 ```
@@ -26,6 +29,7 @@ API local (`--servir`). Carga los eventos hasta `--corte` y luego recibe eventos
 
 | Método y ruta | Qué hace |
 |---|---|
+| `GET /` | Panel web (página estática; sin token, pero los datos los pide con el token) |
 | `GET /informe?corte=ISO` | Cola, alertas, métricas, rechazos, historial y estado de camas |
 | `POST /eventos` (evento JSON) | Procesa un evento: 200 aceptado, 409 rechazado, 400 inválido, 413 cuerpo de más de 64 KB, 507 sobre el tope |
 | `POST /siguiente?ahora=ISO` | Pide box para el primero de la cola (o lo deja `pendiente de box`); 400 si `ahora` salta más de 24 h |
@@ -37,6 +41,24 @@ Sin `ahora`/`corte` se usa la hora más reciente entre `--corte` y el último ev
 curl "http://127.0.0.1:8000/informe?corte=2026-12-16T12:00"
 curl -X POST "http://127.0.0.1:8000/siguiente?ahora=2026-12-16T12:00"
 ```
+
+## Panel (demo)
+
+La interfaz gráfica está fuera de alcance según el enunciado del desafío; el panel es solo una vista sobre la misma API, sin lógica propia. Recorrido que muestra cada requisito:
+
+| Acción en el panel | Qué demuestra |
+|---|---|
+| Mirar la cola | R3/CA1: orden por categoría y espera; R2: barra y minutos contra el objetivo; etiqueta «Tiempo excedido» |
+| Etiqueta «Escalada desde C3» y su motivo | R4/CA2: escalamiento una sola vez, con el motivo registrado |
+| «Avanzar 15 min» | Tic de reloj (`POST /reloj`): el tiempo corre sin eventos; quien pasa del doble del objetivo escala y se graban las alertas, incluida la de saturación (R7) |
+| «Registrar evento» | El rol del sistema de triage (R1). Sugiere los pacientes a los que aplica cada tipo y un box libre |
+| Registrar un alta para un ID que no existe | CA4: se rechaza con su motivo y queda en «Rechazos» |
+| «Reenviar último» | CA3: mismo `event_id`; la API responde `duplicado: true`, el estado no cambia y sube «Duplicados» |
+| «Llamar al siguiente» | R5/CA5: pide box al simulador con reintentos e idempotencia; «Reintentos a camas» muestra la métrica |
+| Indicador «Camas» | R6/CA6 y circuit breaker: «Caído» con llamadas evitadas; el paciente queda «Pendiente de box» en la cola |
+| «Historial de cambios» | Registro de cada cambio de estado (suma) |
+
+La demo pública no tiene token, a propósito: cualquiera puede escribir. Se reinicia sola cada hora (`RuntimeMaxSec`), lo que limpia cualquier abuso (vaciar la cola, adelantar el reloj o llenar el tope de 20 000). Todo dato del servidor se pinta como texto, nunca como HTML: un ataque de inyección probado por el red team se ve como texto literal.
 
 ## Modelo de estados
 

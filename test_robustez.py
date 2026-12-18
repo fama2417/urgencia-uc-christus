@@ -701,6 +701,28 @@ class ApiSegura(unittest.TestCase):
         self.assertEqual(self.pedir("/eventos", b"{}", cabeceras={})[0], 401)
         self.assertEqual(self.pedir("/informe")[0], 200)
 
+    def test_panel_sin_token_pero_sin_datos(self):
+        with urlopen(self.url + "/", timeout=5) as r:  # la página es pública; los datos piden token
+            self.assertIn("text/html", r.headers["Content-Type"])
+            self.assertIn(b"/informe", r.read())
+        codigo, informe = self.pedir("/informe")
+        self.assertEqual((codigo, informe["hora"], informe["objetivos"]["3"]), (200, CORTE, 60))
+
+    def test_head_y_cabeceras_del_panel(self):
+        with urlopen(Request(self.url + "/", method="HEAD"), timeout=5) as r:  # antes: 501
+            self.assertEqual((r.status, r.read()), (200, b""))
+            self.assertEqual(r.headers["X-Frame-Options"], "DENY")
+            self.assertIn("no-transform", r.headers["Cache-Control"])
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(Request(self.url + "/informe", method="HEAD"), timeout=5)
+        self.assertEqual(ctx.exception.code, 404)
+
+    def test_eventos_avisa_duplicado(self):  # el panel muestra CA3: el reenvío se acepta sin efecto
+        cuerpo = json.dumps(ev("D1", "PAC-D", "llegada", "12:00")).encode()
+        self.assertEqual(self.pedir("/eventos", cuerpo), (200, {"aceptado": True, "duplicado": False}))
+        self.assertEqual(self.pedir("/eventos", cuerpo), (200, {"aceptado": True, "duplicado": True}))
+        self.assertEqual(self.pedir("/informe")[1]["metricas"]["duplicados_ignorados"], 6)
+
     def test_tope_de_eventos_responde_507(self):
         with mock.patch.object(urgencia, "MAX_EVENTOS", len(self.turno.motor.eventos)):
             codigo, _ = self.pedir("/eventos", json.dumps(ev("M1", "PAC-M", "llegada", "12:00")).encode())
@@ -896,3 +918,11 @@ class Ronda4(unittest.TestCase):
             except HTTPError as e:
                 codigo = e.code
         self.assertEqual(codigo, 507)  # antes: 200 y el diario seguía creciendo
+
+
+class Panel(unittest.TestCase):
+    def test_valores_largos_no_rompen_la_grilla(self):
+        """paciente_id/event_id/box los escribe cualquiera: un id de 200 caracteres sin espacios debe
+        poder cortarse. Sin overflow-wrap, un solo evento desbordaba la grilla y rompía el panel."""
+        panel = Path("panel.html").read_text(encoding="utf-8")
+        self.assertIn("overflow-wrap:anywhere", panel)

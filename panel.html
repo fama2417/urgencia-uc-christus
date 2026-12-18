@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Urgencia · Turno</title>
+<link rel="icon" href="data:,">
+<style>
+/* Estilo suizo-técnico (mismo lenguaje que Olfi): blanco con grilla de puntos, Inter, etiquetas mono,
+   pasteles planos y una sola sombra dura por vista (el próximo paciente).
+   Cada color dice una sola cosa: los cinco de triage son las categorías C1–C5; amarillo = tiempo excedido;
+   rosa = pendiente de box; azul = lo que eligió el usuario; verde = camas en servicio. */
+:root{
+ --page:#fff;--surface:#fff;--plate:#f3f2ef;--ink:#111;--muted:#5d5a55;--line:#e2e0db;--field:#8d8a84;
+ --price:#ffe55c;--select:#cfe6ff;--fav:#ffd0de;--good:#cdf1c8;--bad:#ffc9c2;
+ --c1:#ffb4a8;--c2:#ffd3a6;--c3:#ffe55c;--c4:#cdf1c8;--c5:#cfe6ff;
+ --hard:6px 6px 0 var(--ink);--dot:rgb(17 17 17/.13);
+ --sans:Inter,"Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+ color-scheme:light dark
+}
+@media(prefers-color-scheme:dark){:root{
+ --page:#151312;--surface:#1f1c1a;--plate:#2a2623;--ink:#edeae4;--muted:#aea79e;--line:#3a3531;--field:#8a827a;
+ --hard:6px 6px 0 #000;--dot:rgb(255 255 255/.09)}
+ .chip,.tag.over,.tag.box,.tile.hot,.btn[aria-pressed=true]{color:#151312}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--page) radial-gradient(var(--dot) 1px,transparent 1.4px) 0 0/22px 22px;color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.label{font:500 12px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.04em}
+.meta{font:400 14px/1.45 var(--sans);color:var(--muted)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;padding:32px clamp(16px,4vw,48px) 24px;border-bottom:1px solid var(--ink)}
+h1{margin:4px 0 0;font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.03em;font-weight:600}
+h2{margin:0 0 12px;font-size:20px;letter-spacing:-.01em;font-weight:600;display:flex;gap:10px;align-items:baseline}
+.clock{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.clock label{display:grid;gap:4px}
+input,select{height:44px;padding:0 12px;border:1px solid var(--field);border-radius:2px;background:var(--surface)}
+.btn{height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:2px;background:var(--surface);cursor:pointer;font-weight:500}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--ink);color:var(--page)}
+.btn[aria-pressed=true]{background:var(--select)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-bottom:1px solid var(--ink)}
+.tile{padding:16px clamp(16px,2vw,24px);border-right:1px solid var(--line);background:var(--surface)}
+.tile b{display:block;font-size:40px;line-height:1.1;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tile b.txt{font-size:24px;padding-top:10px}
+.tile.hot{background:var(--price)}.tile.bad{background:var(--bad);color:#151312}.tile.ok{background:var(--good);color:#151312}
+
+main{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:clamp(24px,3vw,48px);padding:clamp(24px,3vw,40px) clamp(16px,4vw,48px)}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+section{margin-bottom:clamp(32px,4vw,48px)}
+
+.cola{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pac{display:grid;grid-template-columns:44px 72px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:2px}
+.pac.next{border-color:var(--ink);box-shadow:var(--hard)}
+.pos{font:500 20px var(--mono);color:var(--muted)}
+.chip{display:inline-grid;place-items:center;height:36px;padding:0 10px;border:1px solid var(--ink);font:600 16px var(--mono);border-radius:2px}
+.who{min-width:0}.who strong{font-size:18px;letter-spacing:-.01em}
+/* Todo texto del servidor lo escribe cualquiera: un id sin espacios de 200 caracteres no debe romper la grilla. */
+.who,.feed li,.why,.tags{overflow-wrap:anywhere}
+.bar{height:6px;margin-top:8px;background:var(--plate);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.over i{background:repeating-linear-gradient(-45deg,var(--ink) 0 6px,#e1b800 6px 12px)}
+.wait{text-align:right;font-variant-numeric:tabular-nums}.wait b{font-size:20px}
+.tags{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px}
+.tag{padding:2px 8px;border:1px solid var(--ink);border-radius:2px}
+.tag.over{background:var(--price)}.tag.box{background:var(--fav)}
+.why{grid-column:2/-1}
+@media(max-width:600px){.pac{grid-template-columns:32px 64px minmax(0,1fr)}.wait{grid-column:2/-1;text-align:left}}
+
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.result{margin:0 0 16px;padding:12px 16px;border:1px solid var(--ink);background:var(--surface)}
+.result.good{background:var(--good);color:#151312}.result.box{background:var(--fav);color:#151312}.result.bad{background:var(--bad);color:#151312}
+
+.feed{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);max-height:420px;overflow:auto}
+.feed li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.feed time{font:400 13px var(--mono);color:var(--muted)}
+.feed .label{display:inline-block;padding:1px 6px;border:1px solid var(--ink);margin-right:6px}
+.feed .sat .label{background:var(--bad);color:#151312}.feed .exc .label{background:var(--price);color:#151312}.feed .pend .label{background:var(--fav);color:#151312}
+details{border-top:1px solid var(--ink);padding-top:12px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+
+form.evento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line)}
+form.evento label{display:grid;gap:4px}form.evento .full{grid-column:1/-1}
+form.evento .ayuda{margin:0}
+form.evento input,form.evento select,form.evento .btn{width:100%;min-width:0}
+.tile small{display:block;font:400 13px/1.3 var(--sans);opacity:.8;margin-top:4px}
+.empty{padding:24px;border:1px dashed var(--field);text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="label">UC Christus · Urgencia adultos</div><h1>Quién sigue y a quién<br>se le pasó el tiempo</h1></div>
+ <div class="clock">
+  <label><span class="label">Hora del turno</span><input id="hora" type="datetime-local" step="60"></label>
+  <button class="btn" id="vivo" aria-pressed="true" type="button">En vivo</button>
+ </div>
+</header>
+
+<div class="tiles" id="tiles" aria-live="polite"></div>
+
+<main>
+ <div>
+  <section>
+   <div class="actions">
+    <button class="btn primary" id="siguiente" type="button">Llamar al siguiente</button>
+    <button class="btn" id="tic" type="button" title="Tic de reloj: adelanta la hora del turno y graba escalamientos, tiempos excedidos y saturación aunque no lleguen eventos (en producción, un cron cada minuto)">Avanzar 15 min</button>
+   </div>
+   <p class="result" id="resultado" role="status" hidden></p>
+   <h2>Cola de espera <span class="meta" id="n"></span></h2>
+   <ol class="cola" id="cola"></ol>
+  </section>
+ </div>
+
+ <aside>
+  <section>
+   <h2>Registrar evento</h2>
+   <form class="evento" id="form">
+    <p class="meta ayuda full">Como el sistema de triage: llegada → triage → inicio de atención → alta u hospitalización. Un evento fuera de orden se rechaza con su motivo.</p>
+    <label><span class="label">Tipo</span><select name="tipo">
+     <option value="llegada">Llegada</option><option value="triage">Triage</option><option value="inicio_atencion">Inicio de atención</option>
+     <option value="alta">Alta</option><option value="hospitalizacion">Hospitalización</option></select></label>
+    <label><span class="label">Paciente</span><input name="paciente_id" required placeholder="PAC-300" maxlength="40" list="candidatos" autocomplete="off"></label>
+    <datalist id="candidatos"></datalist>
+    <label data-si="triage" class="full"><span class="label">Categoría</span><select name="categoria">
+     <option value="1">C1 · inmediato</option><option value="2">C2 · 10 min</option><option value="3" selected>C3 · 60 min</option>
+     <option value="4">C4 · 120 min</option><option value="5">C5 · 240 min</option></select></label>
+    <label data-si="inicio_atencion" class="full"><span class="label">Box (asignación manual)</span><input name="box" placeholder="BOX-1" maxlength="40" list="boxes" autocomplete="off"></label>
+    <datalist id="boxes"></datalist>
+    <p class="meta ayuda full" id="sugerencia" aria-live="polite"></p>
+    <button class="btn primary">Registrar</button>
+    <button class="btn" id="repetir" type="button" disabled title="Reenvía el último evento con el mismo event_id: no debe cambiar nada (CA3)">Reenviar último</button>
+   </form>
+  </section>
+  <section>
+   <h2>Alertas <span class="meta" id="na"></span></h2>
+   <ul class="feed" id="alertas"></ul>
+  </section>
+  <section>
+   <details><summary>Rechazos <span class="meta" id="nr">&nbsp;</span></summary><ul class="feed" id="rechazos"></ul></details>
+   <details><summary>Historial de cambios <span class="meta" id="nh">&nbsp;</span></summary><ul class="feed" id="historial"></ul></details>
+  </section>
+ </aside>
+</main>
+
+<script>
+// Todo dato del servidor entra como texto (textContent), nunca como HTML: los eventos los escribe cualquiera.
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const hhmm = iso => (iso || '').slice(11, 16);
+let token = sessionStorage.getItem('urgencia-token') || '', ultimo = null, hora = null;
+
+async function api(method, ruta, cuerpo) {
+  const headers = {};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (cuerpo) headers['Content-Type'] = 'application/json';
+  let r;
+  try {
+    r = await fetch(ruta, {method, headers, body: cuerpo && JSON.stringify(cuerpo)});
+  } catch {  // red caída o la demo reiniciándose (cada hora): ningún botón queda bloqueado
+    return {ok: false, status: 0, d: {error: 'Sin conexión con el servicio; si la demo se está reiniciando, vuelve en unos segundos.'}};
+  }
+  if (r.status === 401) {
+    token = prompt('Este turno exige token (URGENCIA_TOKEN):') || '';
+    sessionStorage.setItem('urgencia-token', token);
+    if (token) return api(method, ruta, cuerpo);
+  }
+  return {ok: r.ok, status: r.status, d: await r.json().catch(() => null)};
+}
+
+const fijada = () => $('#vivo').getAttribute('aria-pressed') !== 'true' && $('#hora').value;
+const q = nombre => fijada() ? `?${nombre}=${encodeURIComponent($('#hora').value)}` : '';
+
+async function cargar() {
+  const {ok, d} = await api('GET', '/informe' + q('corte'));
+  if (!ok) return aviso('bad', d?.error || 'No se pudo leer el turno');
+  ultimo = d; hora = d.hora;
+  if (!fijada()) $('#hora').value = hora;
+  pintar(d);
+}
+
+function tile(etiqueta, valor, cls, detalle) {
+  const t = el('div', 'tile ' + (cls || ''));
+  t.append(el('span', 'label', etiqueta), el('b', typeof valor === 'string' ? 'txt' : null, valor));
+  if (detalle) t.append(el('small', null, detalle));
+  return t;
+}
+
+function pintar(d) {
+  const m = d.metricas, c = d.camas, cola = d.cola;
+  const sat = cola.filter(p => p.categoria_efectiva === 3).length;
+  $('#tiles').replaceChildren(
+    tile('En espera', cola.length),
+    tile('Tiempo excedido', m.tiempos_excedidos, m.tiempos_excedidos ? 'hot' : ''),
+    tile('C3 en espera', sat, sat >= 5 ? 'bad' : ''),
+    tile('Eventos', m.eventos_procesados),
+    tile('Duplicados', m.duplicados_ignorados),
+    tile('Rechazados', m.rechazados),
+    tile('Reintentos a camas', c.reintentos, '', `${c.intentos} intentos en total`),
+    tile('Camas', c.circuito_abierto ? 'Caído' : 'En servicio', c.circuito_abierto ? 'bad' : 'ok',
+         c.circuito_abierto ? `circuito abierto · ${c.llamadas_evitadas} llamadas evitadas` : 'circuito cerrado'),
+  );
+  sugerir();
+
+  $('#n').textContent = `${cola.length} pacientes · ${hhmm(d.hora)}`;
+  $('#cola').replaceChildren(...cola.map((p, i) => {
+    const li = el('li', 'pac' + (i ? '' : ' next'));
+    const chip = el('span', 'chip');
+    chip.style.background = `var(--c${p.categoria_efectiva})`;
+    chip.textContent = 'C' + p.categoria_efectiva;
+    chip.title = p.escalada ? `Escalada de C${p.categoria} a C${p.categoria_efectiva}` : `Categoría C${p.categoria}`;
+
+    const who = el('div', 'who');
+    who.append(el('strong', null, p.paciente_id), el('div', 'meta', `triage ${hhmm(p.triage)}`));
+    const obj = d.objetivos[p.categoria], bar = el('div', 'bar' + (p.excedido ? ' over' : ''));
+    const fill = el('i'); fill.style.width = Math.min(100, obj ? p.espera_min / (2 * obj) * 100 : 100) + '%';
+    bar.append(fill); bar.title = `objetivo ${obj} min, escala a ${2 * obj} min`; who.append(bar);
+
+    const wait = el('div', 'wait'); wait.append(el('b', null, Math.round(p.espera_min)), el('span', 'meta', ` / ${obj} min`));
+    li.append(el('span', 'pos', i + 1), chip, who, wait);
+
+    const tags = el('div', 'tags');
+    if (!i) tags.append(el('span', 'tag label', 'Siguiente'));
+    if (p.escalada) tags.append(el('span', 'tag label', `Escalada desde C${p.categoria}`));
+    if (p.excedido) tags.append(el('span', 'tag label over', 'Tiempo excedido'));
+    if (p.pendiente_box) tags.append(el('span', 'tag label box', 'Pendiente de box'));
+    if (tags.childElementCount) li.append(tags);
+    if (p.motivo) li.append(el('div', 'why meta', p.motivo));
+    return li;
+  }));
+  if (!cola.length) $('#cola').append(el('li', 'empty meta', 'Nadie en espera.'));
+
+  const tipos = {saturacion: ['sat', 'Saturación'], tiempo_excedido: ['exc', 'Excedido'], pendiente_box: ['pend', 'Sin box']};
+  const alertas = d.alertas.slice().reverse();
+  $('#na').textContent = alertas.length;
+  $('#alertas').replaceChildren(...alertas.map(a => {
+    const [cls, nombre] = tipos[a.tipo] || ['', a.tipo];
+    const li = el('li', cls), txt = el('div');
+    txt.append(el('span', 'label', nombre), a.paciente_id || 'C3 efectivos ≥ 5');
+    if (a.motivo || a.nota) txt.append(el('div', 'meta', a.motivo || a.nota));
+    li.append(el('time', null, hhmm(a.fecha_hora)), txt);
+    return li;
+  }));
+
+  $('#nr').textContent = d.rechazos.length;
+  $('#rechazos').replaceChildren(...d.rechazos.slice().reverse().map(r => {
+    const li = el('li'), txt = el('div');
+    txt.append(el('strong', null, r.event_id + ' '), el('div', 'meta', r.motivo));
+    li.append(el('time', null, hhmm(r.evento?.fecha_hora)), txt);
+    return li;
+  }));
+
+  const hist = d.historial.filter(h => h.tipo !== 'reloj').slice(-200).reverse();
+  $('#nh').textContent = d.historial.length;
+  $('#historial').replaceChildren(...hist.map(h => {
+    const li = el('li'), txt = el('div');
+    const extra = h.categoria ? ` C${h.categoria}` : h.box ? ` ${h.box}` : '';
+    txt.append(el('span', 'label', h.tipo), `${h.paciente_id || ''}${extra}`);
+    if (h.motivo) txt.append(el('div', 'meta', h.motivo));
+    li.append(el('time', null, hhmm(h.fecha_hora)), txt);
+    return li;
+  }));
+}
+
+function aviso(cls, texto) {
+  const r = $('#resultado'); r.className = 'result ' + cls; r.textContent = texto; r.hidden = false;
+}
+
+$('#siguiente').onclick = async e => {
+  e.target.disabled = true; aviso('', 'Pidiendo box al sistema de camas…');
+  const {ok, d} = await api('POST', '/siguiente' + q('ahora'));
+  e.target.disabled = false;
+  if (!ok) aviso('bad', d?.error || 'Error');
+  else if (!d) aviso('', 'No hay nadie en espera.');
+  else if (d.box) aviso('good', `${d.paciente_id} → ${d.box}`);
+  else aviso('box', `${d.paciente_id}: ${d.estado}${d.motivo ? ' (' + d.motivo + ')' : ''}`);
+  cargar();
+};
+
+// Hora local ISO sin zona («2026-12-16T12:00») más N minutos, sin pasar por la zona del navegador.
+const sumar = (iso, min) => new Date(Date.parse(iso + 'Z') + min * 60000).toISOString().slice(0, 16);
+
+$('#tic').onclick = async e => {
+  e.target.disabled = true;  // cada avance parte de la hora que devolvió el anterior: dos clics seguidos no se pisan
+  const {ok, d} = await api('POST', '/reloj?ahora=' + encodeURIComponent(sumar(fijada() || hora, 15)));
+  if (ok) hora = d.reloj;
+  if (ok) $('#vivo').setAttribute('aria-pressed', 'true');  // el turno ya está en la nueva hora: volver a «en vivo»
+  aviso(ok ? '' : 'bad', ok ? `Reloj del turno a las ${hhmm(d.reloj)}: se grabaron los escalamientos y alertas de esa hora.` : d?.error || 'Error');
+  await cargar();
+  e.target.disabled = false;
+};
+
+// Estado de cada paciente según el historial (lo mismo que calcula el motor), para sugerir a quién aplica cada evento.
+const form = $('#form');
+const NOMBRE = {llegada: 'Llegada', triage: 'Triage', inicio_atencion: 'Inicio de atención', alta: 'Alta', hospitalizacion: 'Hospitalización'};
+const PASA_A = {llegada: 'llegada', triage: 'espera', inicio_atencion: 'atencion', alta: 'fin', hospitalizacion: 'fin'};
+const REQUIERE = {triage: 'llegada', inicio_atencion: 'espera', alta: 'atencion', hospitalizacion: 'atencion'};
+const ESTADO = {llegada: 'sin triage', espera: 'en espera', atencion: 'en atención'};
+let ultimoEvento = null, tipoSugerido = null, propuesto = null;
+
+function estados() {
+  const est = {}, box = {};
+  for (const h of ultimo?.historial || []) if (PASA_A[h.tipo] && h.paciente_id) {
+    est[h.paciente_id] = PASA_A[h.tipo];
+    if (h.tipo === 'inicio_atencion') box[h.paciente_id] = h.box;
+  }
+  return {est, box};
+}
+
+function sugerir() {
+  if (!ultimo) return;
+  const tipo = form.tipo.value, {est, box} = estados();
+  const candidatos = tipo === 'llegada' ? [] : Object.keys(est).filter(p => est[p] === REQUIERE[tipo]);
+  if (tipo === 'inicio_atencion') {  // la cola ya viene ordenada: primero quien corresponde atender
+    const orden = ultimo.cola.map(p => p.paciente_id);
+    candidatos.sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
+  }
+  let nuevo = 300;
+  while (`PAC-${nuevo}` in est) nuevo++;
+  const opciones = tipo === 'llegada' ? [`PAC-${nuevo}`] : candidatos;
+  $('#candidatos').replaceChildren(...opciones.map(p => { const o = el('option'); o.value = p; o.label = ESTADO[est[p]] || 'nuevo'; return o; }));
+  const ocupados = new Set(Object.keys(est).filter(p => est[p] === 'atencion').map(p => box[p]));
+  const libres = Array.from({length: 8}, (_, i) => `BOX-${i + 1}`).filter(b => !ocupados.has(b));
+  $('#boxes').replaceChildren(...libres.map(b => { const o = el('option'); o.value = b; return o; }));
+  // Al cambiar de tipo, o si lo propuesto dejó de ser válido (p. ej. lo llamaron), se propone el primero válido;
+  // lo que escriba el usuario se respeta.
+  const vencido = form.paciente_id.value === propuesto && !opciones.includes(propuesto);
+  if (tipoSugerido !== tipo || vencido) {
+    tipoSugerido = tipo;
+    form.paciente_id.value = propuesto = opciones[0] || '';
+    if (!libres.includes(form.box.value)) form.box.value = libres[0] || '';
+  }
+  $('#sugerencia').textContent = tipo === 'llegada' ? `Se propone un ID nuevo (${opciones[0]}).`
+    : candidatos.length ? `${candidatos.length} paciente(s) ${ESTADO[REQUIERE[tipo]]} pueden recibir este evento; escribe otro ID para probar un rechazo.`
+    : `Nadie está ${ESTADO[REQUIERE[tipo]]}: cualquier ${NOMBRE[tipo].toLowerCase()} ahora se rechazará.`;
+  $('#sugerencia').append(` Hora del evento: ${hhmm(fijada() || hora)}.`);
+}
+
+function visibles() {
+  form.querySelectorAll('[data-si]').forEach(l => l.hidden = l.dataset.si !== form.tipo.value);
+  form.box.required = form.tipo.value === 'inicio_atencion';
+  sugerir();
+}
+form.tipo.onchange = visibles; visibles();
+
+async function enviar(ev) {
+  const {ok, d} = await api('POST', '/eventos', ev);
+  const que = `${NOMBRE[ev.tipo]} de ${ev.paciente_id}${ev.categoria ? ' (C' + ev.categoria + ')' : ''}${ev.box ? ' en ' + ev.box : ''}`;
+  if (ok && d?.duplicado) aviso('box', `${ev.event_id} ya se había recibido: se ignoró y el estado no cambió (evento repetido, CA3).`);
+  else if (ok) aviso('good', `Registrado: ${que} a las ${hhmm(ev.fecha_hora)}.`);
+  else aviso('bad', `Rechazado: ${que}. Motivo: ${d?.motivo || d?.error || 'error de red'}.`);
+  if (ok && !d?.duplicado) tipoSugerido = null;  // proponer el siguiente paciente válido
+  return cargar();
+}
+
+form.onsubmit = e => {
+  e.preventDefault();
+  const ev = {event_id: 'UI-' + Date.now().toString(36), paciente_id: form.paciente_id.value.trim(), tipo: form.tipo.value,
+              fecha_hora: fijada() || hora};
+  if (ev.tipo === 'triage') ev.categoria = +form.categoria.value;
+  if (ev.tipo === 'inicio_atencion') ev.box = form.box.value.trim();
+  ultimoEvento = ev; $('#repetir').disabled = false;
+  enviar(ev);
+};
+$('#repetir').onclick = () => ultimoEvento && enviar(ultimoEvento);
+
+$('#vivo').onclick = e => { e.target.setAttribute('aria-pressed', e.target.getAttribute('aria-pressed') !== 'true'); cargar(); };
+$('#hora').onchange = () => { $('#vivo').setAttribute('aria-pressed', 'false'); cargar(); };
+setInterval(() => { if (!fijada() && !document.hidden) cargar(); }, 5000);
+cargar();
+</script>
+</body>
+</html>

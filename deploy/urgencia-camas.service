@@ -1,0 +1,19 @@
+# Sistema de camas simulado de la demo pública. Solo escucha en 127.0.0.1.
+[Unit]
+Description=Urgencia UC: sistema de camas simulado (demo)
+
+[Service]
+ExecStart=/usr/bin/python3 -B -E -s /opt/urgencia/simulador.py --rapido --semilla 42 --puerto 8091
+WorkingDirectory=/opt/urgencia
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=128M
+CPUQuota=25%
+Restart=always
+RuntimeMaxSec=1h
+
+[Install]
+WantedBy=multi-user.target

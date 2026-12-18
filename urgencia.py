@@ -10,7 +10,9 @@ from threading import Condition, Lock
 from urllib.parse import parse_qs, urlparse
 
 from conector import Conector
-from motor import cargar_diario, fecha, reproducir, validar
+from motor import OBJETIVOS, cargar_diario, fecha, reproducir, validar
+
+PANEL = Path(__file__).with_name("panel.html")
 
 MAX_CUERPO = 64 * 1024
 TIMEOUT_CLIENTE = 10  # s sin datos antes de cerrar la conexión (slowloris)
@@ -127,6 +129,8 @@ def crear_api(turno, puerto, corte, token=None):
             self.send_response(codigo)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(cuerpo)))
+            self.send_header("Cache-Control", "no-store")  # detrás de un CDN el estado del turno nunca se cachea
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(cuerpo)
 
@@ -150,12 +154,37 @@ def crear_api(turno, puerto, corte, token=None):
             except Exception as error:  # nunca cortar la conexión sin respuesta
                 self.responder(500, {"error": f"{type(error).__name__}: {error}"})
 
+        def do_HEAD(self):  # monitores y `curl -I`: solo el panel; la API no expone nada por HEAD
+            self.close_connection = True
+            if urlparse(self.path).path != "/":
+                self.send_response(404)
+                return self.end_headers()
+            self.panel(cuerpo=False)
+
+        def panel(self, cuerpo=True):
+            datos = PANEL.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache, no-transform")  # no-transform: el CDN no inyecta scripts
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")  # nadie puede incrustar el panel para inducir clics
+            self.send_header("Content-Length", str(len(datos)))
+            self.end_headers()
+            if cuerpo:
+                self.wfile.write(datos)
+
         def do_GET(self):
+            if urlparse(self.path).path == "/":  # el panel es estático y sin datos: los pide con el token
+                return self.panel()
             if not self.autorizado():
                 return
             if urlparse(self.path).path != "/informe":
-                return self.responder(404, {"error": "rutas: GET /informe, POST /eventos, POST /siguiente, POST /reloj"})
-            self.manejar(lambda: (200, turno.informe(self.hora("corte"))))
+                return self.responder(404, {"error": "rutas: GET / (panel), GET /informe, POST /eventos, POST /siguiente, POST /reloj"})
+
+            def informe():
+                ahora = self.hora("corte")
+                return 200, {"hora": ahora, "objetivos": OBJETIVOS, **turno.informe(ahora)}
+            self.manejar(informe)
 
         def do_POST(self):
             if not self.autorizado():
@@ -199,8 +228,10 @@ def crear_api(turno, puerto, corte, token=None):
                 turno.lock.wait_for(lambda: pid is None or turno.reservado != pid, timeout=ESPERA_RESERVA)
                 if tope := lleno():
                     return tope
-                if turno.motor.procesar(evento):
-                    return 200, {"aceptado": True}
+                repetido = isinstance(evento, dict) and isinstance(evento.get("event_id"), str) \
+                    and evento["event_id"] in turno.motor.primero
+                if turno.motor.procesar(evento):  # un reenvío idéntico se acepta sin efecto (CA3): se avisa
+                    return 200, {"aceptado": True, "duplicado": repetido}
                 return (400 if validar(evento) else 409), {"aceptado": False, "motivo": turno.motor.ultimo_motivo}
             self.manejar(procesar)
 
