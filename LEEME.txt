@@ -1,0 +1,7 @@
+DATOS 100 % FICTICIOS. No corresponden a personas, pacientes, notas ni registros reales.
+Problema 5: Urgencia, quién sigue y a quién se le pasó el tiempo. Fecha: 16-12-2026.
+eventos.jsonl: 311 líneas con eventos de 12 horas (06:00 a 18:00) de un servicio de urgencia ficticio. Campos: event_id, paciente_id, tipo (llegada, triage con categoria 1 a 5, inicio_atencion con box, alta, hospitalizacion), fecha_hora. Hay eventos repetidos (mismo event_id) y tres fuera de orden a propósito. No vienen ordenados por llegada al sistema: tu motor debe ser tolerante.
+tiempos_objetivo.json: minutos máximos de espera por categoría.
+sistema_camas_simulado.md: contrato de la API ficticia de asignación de box (latencia y fallas) que debes simular.
+ejemplos_aceptacion.json: la cola esperada de los criterios 1 y 2 (11:05) y, para el día completo, la cola, duplicados y rechazos al procesar hasta las 12:00 y las alertas de saturación.
+Los códigos PAC-### y EV-#### son inventados. «Esperando en C3» se mide con la categoría vigente después del escalamiento.

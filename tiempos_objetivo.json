@@ -1,0 +1,11 @@
+{
+  "unidad": "minutos desde el triage hasta el inicio de atención",
+  "objetivo": {
+    "C1": 0,
+    "C2": 10,
+    "C3": 60,
+    "C4": 120,
+    "C5": 240
+  },
+  "nota": "Valores de ejemplo del desafío, no son norma técnica ni indicación clínica."
+}

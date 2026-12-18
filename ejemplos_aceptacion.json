@@ -1,0 +1,185 @@
+{
+  "criterios_1_y_2": {
+    "corte": "2026-12-16T11:05",
+    "nota": "Mira solo a PAC-101, PAC-102, PAC-103 y PAC-104 (sus eventos hasta las 11:05).",
+    "cola_esperada": [
+      {
+        "paciente_id": "PAC-103",
+        "categoria_efectiva": 2,
+        "escalada": false,
+        "motivo": null
+      },
+      {
+        "paciente_id": "PAC-104",
+        "categoria_efectiva": 3,
+        "escalada": true,
+        "motivo": "escalada de C4 a C3: espera 245 min > 2 x 120 min"
+      },
+      {
+        "paciente_id": "PAC-101",
+        "categoria_efectiva": 3,
+        "escalada": false,
+        "motivo": null
+      },
+      {
+        "paciente_id": "PAC-102",
+        "categoria_efectiva": 4,
+        "escalada": false,
+        "motivo": null
+      }
+    ]
+  },
+  "dia_completo": {
+    "fecha_referencia": "2026-12-16",
+    "corte": "2026-12-16T12:00",
+    "nota": "Resultado esperado al procesar los eventos hasta el corte. Úsalo como prueba de tu motor de eventos y de la cola.",
+    "eventos_hasta_el_corte": 161,
+    "duplicados_ignorados": 5,
+    "rechazados": [
+      "EV-9001",
+      "EV-9003",
+      "EV-9004",
+      "EV-0111"
+    ],
+    "cola_esperada": [
+      {
+        "paciente_id": "PAC-204",
+        "categoria_efectiva": 2,
+        "escalada": true
+      },
+      {
+        "paciente_id": "PAC-221",
+        "categoria_efectiva": 2,
+        "escalada": true
+      },
+      {
+        "paciente_id": "PAC-223",
+        "categoria_efectiva": 2,
+        "escalada": true
+      },
+      {
+        "paciente_id": "PAC-225",
+        "categoria_efectiva": 2,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-232",
+        "categoria_efectiva": 2,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-239",
+        "categoria_efectiva": 2,
+        "escalada": true
+      },
+      {
+        "paciente_id": "PAC-244",
+        "categoria_efectiva": 2,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-207",
+        "categoria_efectiva": 3,
+        "escalada": true
+      },
+      {
+        "paciente_id": "PAC-206",
+        "categoria_efectiva": 3,
+        "escalada": true
+      },
+      {
+        "paciente_id": "PAC-245",
+        "categoria_efectiva": 3,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-248",
+        "categoria_efectiva": 3,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-249",
+        "categoria_efectiva": 3,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-228",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-238",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-235",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-102",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-243",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-246",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-247",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-250",
+        "categoria_efectiva": 4,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-210",
+        "categoria_efectiva": 5,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-208",
+        "categoria_efectiva": 5,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-227",
+        "categoria_efectiva": 5,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-233",
+        "categoria_efectiva": 5,
+        "escalada": false
+      },
+      {
+        "paciente_id": "PAC-237",
+        "categoria_efectiva": 5,
+        "escalada": false
+      }
+    ],
+    "alertas_saturacion_a_lo_largo_del_dia": [
+      "2026-12-16T07:14",
+      "2026-12-16T08:18",
+      "2026-12-16T10:06",
+      "2026-12-16T11:08",
+      "2026-12-16T12:08",
+      "2026-12-16T13:09",
+      "2026-12-16T14:10",
+      "2026-12-16T15:13",
+      "2026-12-16T16:13",
+      "2026-12-16T17:13",
+      "2026-12-16T18:14"
+    ]
+  }
+}
